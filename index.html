@@ -1,0 +1,1053 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ExoCare - Scientific Exotic Pet Tracker</title>
+    
+    <!-- Tailwind CSS (La única librería externa que necesitamos, 100% estable) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        body { background-color: #f3f4f6; margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+        .app-container { max-width: 480px; margin: 0 auto; height: 100vh; background: #ffffff; display: flex; flex-direction: column; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.05); overflow: hidden; }
+        .content-area { flex: 1; overflow-y: auto; padding-bottom: 90px; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body>
+
+    <div class="app-container">
+        <!-- Header -->
+        <div class="bg-emerald-700 text-white p-4 shadow-md z-10 flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2 mx-auto">
+                🧬 ExoCare
+            </h1>
+        </div>
+
+        <!-- Área de Contenido Dinámico -->
+        <div id="content" class="content-area bg-gray-50"></div>
+
+        <!-- Botones de Navegación Inferior -->
+        <div class="absolute bottom-0 w-full bg-white/90 backdrop-blur-md border-top border-gray-200 flex justify-around p-3 pb-6 z-20 shadow-lg">
+            <button onclick="navigate('home')" class="nav-btn flex flex-col items-center gap-1 text-emerald-600 font-medium" id="btn-home">
+                <span class="text-xl">🏠</span><span class="text-[10px]">Inicio</span>
+            </button>
+            <button onclick="navigate('library')" class="nav-btn flex flex-col items-center gap-1 text-gray-400" id="btn-library">
+                <span class="text-xl">📚</span><span class="text-[10px]">Biblioteca</span>
+            </button>
+            <div class="relative -top-6">
+                <button onclick="navigate('add')" class="bg-emerald-600 text-white p-4 rounded-full shadow-lg border-4 border-white hover:bg-emerald-700 transition transform active:scale-95">
+                    <span class="text-xl font-bold">+</span>
+                </button>
+            </div>
+            <button onclick="navigate('ai')" class="nav-btn flex flex-col items-center gap-1 text-gray-400" id="btn-ai">
+                <span class="text-xl">🤖</span><span class="text-[10px]">ExoIA</span>
+            </button>
+            <button onclick="navigate('foro')" class="nav-btn flex flex-col items-center gap-1 text-gray-400" id="btn-foro">
+                <span class="text-xl">💬</span><span class="text-[10px]">Foro</span>
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // --- BASE DE DATOS CIENTÍFICA (ESPECIES - AMPLIADA 14 ANIMALES) ---
+        const speciesDB = [
+            {
+                id: "pogona",
+                name: "Dragón Barbudo",
+                scientificName: "Pogona vitticeps",
+                family: "Agamidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "10-15 años",
+                size: "45-60 cm",
+                difficulty: "Principiante",
+                icon: "🦎",
+                parameters: { tempHot: "38-42 °C", tempCold: "24-28 °C", humidity: "30-40%", uvb: "Índice 3-6 (10-12%)", photoperiod: "12-14 h" },
+                diet: { juvenil: "80% Insectos, 20% Vegetales", adulto: "20% Insectos, 80% Vegetales", supplements: "Calcio sin D3 diario, Calcio con D3 2x/semana" },
+                myth: "La arena de cuarzo siempre causa impactación. Realidad: La evidencia veterinaria demuestra que la impactación intestinal está relacionada con la deshidratación y a una temperatura incorrecta en el terrario, no al sustrato por sí solo."
+            },
+            {
+                id: "petauro",
+                name: "Petauro del Azúcar",
+                scientificName: "Petaurus breviceps",
+                family: "Petauridae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "12-15 años",
+                size: "12-15 cm",
+                difficulty: "Avanzado",
+                icon: "🐿️",
+                parameters: { tempHot: "24-27 °C", tempCold: "20-22 °C", humidity: "50-60%", uvb: "No estricto (nocturno)", photoperiod: "12 h" },
+                diet: { juvenil: "Savia, insectos, frutas bajas en fósforo", adulto: "Dieta TPG/Leadbeater, insectos, verduras", supplements: "Relación Calcio:Fósforo (2:1)" },
+                myth: "Pueden vivir solos sin problemas. Realidad: Son animales coloniales; el aislamiento social les provoca depresión clínica severa, estrés y conductas de automutilación."
+            },
+            {
+                id: "serpiente_maiz",
+                name: "Serpiente de Maíz",
+                scientificName: "Pantherophis guttatus",
+                family: "Colubridae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "15-20 años",
+                size: "120-180 cm",
+                difficulty: "Principiante",
+                icon: "🐍",
+                parameters: { tempHot: "28-30 °C", tempCold: "21-24 °C", humidity: "40-50%", uvb: "Zona 1 (Opcional/Recomendada)", photoperiod: "12 h" },
+                diet: { juvenil: "Ratones recién nacidos (1x/5-7 días)", adulto: "Ratón adulto (1x/10-14 días)", supplements: "No requiere (dieta de presa entera)" },
+                myth: "No necesitan luz. Realidad: La radiación UVB regulada mejora drásticamente su respuesta inmunitaria, la síntesis de vitaminas y su comportamiento natural."
+            },
+            {
+                id: "tortuga_rusa",
+                name: "Tortuga Rusa",
+                scientificName: "Testudo horsfieldii",
+                family: "Testudinidae",
+                legalStatus: "Requiere CITES",
+                lifeExpectancy: "40-50+ años",
+                size: "15-20 cm",
+                difficulty: "Intermedio",
+                icon: "🐢",
+                parameters: { tempHot: "32-35 °C", tempCold: "20-22 °C", humidity: "40-50%", uvb: "Índice 3-4 (Alto)", photoperiod: "12-14 h" },
+                diet: { juvenil: "Plantas silvestres, diente de león", adulto: "90% plantas/heno, 10% verdura. 0% fruta.", supplements: "Calcio espolvoreado 3x/semana" },
+                myth: "La fruta es un buen premio para ellas. Realidad: Su sistema digestivo no está diseñado para tolerar los azúcares, lo que les provoca diarreas graves y parásitos internos."
+            },
+            {
+                id: "pez_betta",
+                name: "Pez Betta",
+                scientificName: "Betta splendens",
+                family: "Osphronemidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "3-5 años",
+                size: "5-7 cm",
+                difficulty: "Principiante",
+                icon: "🐟",
+                parameters: { tempHot: "24-28 °C", tempCold: "24-28 °C", humidity: "Acuático", uvb: "Luz LED estándar", photoperiod: "8-10 h" },
+                diet: { juvenil: "Artemia recién eclosionada", adulto: "Gránulos proteicos, daphnia liofilizada", supplements: "Vitaminas acuáticas" },
+                myth: "Viven bien en espacios mínimos porque vienen de charcos. Realidad: En su hábitat natural recorren zonas inundadas enormes. Tenerlos en vasos o mini-peceras acorta su vida."
+            },
+            {
+                id: "huron",
+                name: "Hurón",
+                scientificName: "Mustela putorius furo",
+                family: "Mustelidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "6-10 años",
+                size: "35-50 cm",
+                difficulty: "Intermedio",
+                icon: "🦦",
+                parameters: { tempHot: "15-22 °C", tempCold: "10-12 °C", humidity: "40-60%", uvb: "No requiere", photoperiod: "Mucha oscuridad (14-16h)" },
+                diet: { juvenil: "Alimento rico en proteína animal (sin cereales)", adulto: "Carnívoro estricto, dieta BARF o pienso premium", supplements: "Ácidos grasos Omega 3" },
+                myth: "Huelen mal de forma natural y hay que operarlos. Realidad: Su olor proviene de las glándulas sebáceas de la piel reguladas por las hormonas; el celo se controla con implantes, no extirpando glándulas."
+            },
+            {
+                id: "camaleon",
+                name: "Camaleón del Yemen",
+                scientificName: "Chamaeleo calyptratus",
+                family: "Chamaeleonidae",
+                legalStatus: "Requiere CITES",
+                lifeExpectancy: "4-7 años",
+                size: "30-60 cm",
+                difficulty: "Avanzado",
+                icon: "🦎",
+                parameters: { tempHot: "32-35 °C", tempCold: "20-22 °C", humidity: "50-80% (Goteo)", uvb: "Índice 3-4 (Medio-Alto)", photoperiod: "12 h" },
+                diet: { juvenil: "Microgrillos y tenebrios diarios", adulto: "Grillos, langostas, gusanos de seda esporádicos", supplements: "Calcio diario, Vitaminas con D3 1x/semana" },
+                myth: "Beben agua directamente de un bol o plato. Realidad: Solo reconocen el agua en movimiento o el rocío de las hojas; si no disponen de un sistema de goteo o lluvia, mueren deshidratados."
+            },
+            {
+                id: "gecko",
+                name: "Gecko Leopardo",
+                scientificName: "Eublepharis macularius",
+                family: "Eublepharidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "15-20 años",
+                size: "20-25 cm",
+                difficulty: "Principiante",
+                icon: "🦎",
+                parameters: { tempHot: "30-32 °C", tempCold: "23-25 °C", humidity: "30-40% (Refugio húmedo)", uvb: "Zona 1 (Bajo)", photoperiod: "12 h" },
+                diet: { juvenil: "Insectos variados pequeños vivos diarios", adulto: "Insectos espolvoreados 3x por semana", supplements: "Calcio puro libre dentro del terrario" },
+                myth: "No necesitan nada de humedad porque son del desierto. Realidad: Requieren un escondite cerrado con musgo húmedo para poder mudar la piel de los dedos y los ojos correctamente sin sufrir necrosis."
+            },
+            {
+                id: "jerbo",
+                name: "Jerbos de Mongolia",
+                scientificName: "Meriones unguiculatus",
+                family: "Muridae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "3-4 años",
+                size: "10-12 cm",
+                difficulty: "Principiante",
+                icon: "🐹",
+                parameters: { tempHot: "22-25 °C", tempCold: "18-20 °C", humidity: "35-50%", uvb: "No estricto", photoperiod: "12 h" },
+                diet: { juvenil: "Mezcla de semillas rica en proteína e insectos", adulto: "Pellets para roedores, verduras secas, pocas pipas", supplements: "Heno para el desgaste dental" },
+                myth: "Pueden vivir en jaulas pequeñas de plástico (tipo habitrail). Realidad: Son excavadores compulsivos; necesitan un tanque o terrario grande con un mínimo de 20-30 cm de sustrato profundo para hacer túneles sin estresarse."
+            },
+            {
+                id: "ajolote",
+                name: "Ajolote",
+                scientificName: "Ambystoma mexicanum",
+                family: "Ambystomatidae",
+                legalStatus: "Requiere CITES",
+                lifeExpectancy: "10-15 años",
+                size: "25-30 cm",
+                difficulty: "Intermedio",
+                icon: "👾",
+                parameters: { tempHot: "16-18 °C (Máximo 20 °C)", tempCold: "12-14 °C", humidity: "Acuático", uvb: "Sin luz directa (sensibles)", photoperiod: "8-10 h" },
+                diet: { juvenil: "Larva de mosquito, daphnia viva", adulto: "Lombrices de tierra (principal), pellets específicos", supplements: "No requiere si come lombrices vivas" },
+                myth: "Pueden vivir con agua caliente de pecera tropical. Realidad: El agua a más de 20 °C les destruye el sistema inmunitario, les causa hongos branquiales letales y los mata por estrés térmico."
+            },
+            {
+                id: "piton_bola",
+                name: "Pitón Bola",
+                scientificName: "Python regius",
+                family: "Pythonidae",
+                legalStatus: "Requiere CITES",
+                lifeExpectancy: "20-30 años",
+                size: "100-150 cm",
+                difficulty: "Principiante",
+                icon: "🐍",
+                parameters: { tempHot: "31-33 °C", tempCold: "25-26 °C", humidity: "55-65% (80% en muda)", uvb: "Zona 1 (Recomendado)", photoperiod: "12 h" },
+                diet: { juvenil: "Crías de rata (1x/7 días)", adulto: "Rata adulta adecuada a su tamaño (1x/15-20 días)", supplements: "No requiere" },
+                myth: "Si dejan de comer durante meses es porque están enfermas. Realidad: Son famosas por sus ayunos voluntarios en invierno. Si no pierden un porcentaje de peso alarmante, es una conducta totalmente normal."
+            },
+            {
+                id: "gecko_crestado",
+                name: "Gecko Crestado / Turipache",
+                scientificName: "Correlophus ciliatus",
+                family: "Diplodactylidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "15-20 años",
+                size: "20-25 cm",
+                difficulty: "Principiante",
+                icon: "🦎",
+                parameters: { tempHot: "25-26 °C", tempCold: "20-22 °C (Evitar >28°C)", humidity: "60-80% (Pulverización)", uvb: "Zona 1 (Muy recomendado)", photoperiod: "12 h" },
+                diet: { juvenil: "Papilla de fruta/insecto diaria", adulto: "Papilla comercial (repashy/pangea) 3x/semana + insectos", supplements: "Calcio con D3 si no toma UVB" },
+                myth: "No necesitan comer insectos vivos si tienen la papilla comercial. Realidad: Aunque la papilla es la base, la caza de insectos vivos estimula su musculatura y metabolismo durante el crecimiento."
+            },
+            {
+                id: "gecko_gargola",
+                name: "Gecko Gárgola",
+                scientificName: "Rhacodactylus auriculatus",
+                family: "Diplodactylidae",
+                legalStatus: "Permitida",
+                lifeExpectancy: "15-20 años",
+                size: "20-22 cm",
+                difficulty: "Principiante",
+                icon: "🐲",
+                parameters: { tempHot: "26-27 °C", tempCold: "21-23 °C", humidity: "60-70%", uvb: "Zona 1", photoperiod: "12 h" },
+                diet: { juvenil: "Papilla diaria alta en proteína", adulto: "Papillas de sabores e insectos vivos alternados 3x/semana", supplements: "Calcio en polvo controlado" },
+                myth: "Se pueden alojar juntos porque son pacíficos. Realidad: Los geckos gárgola son marcadamente agresivos y territoriales, e incluso se pueden comer las colas de sus compañeros (caudofagia). Deben vivir solos."
+            },
+        ];
+
+        // --- VISTA: LISTA DE LA BIBLIOTECA (ACTUALITZADA) ---
+        function renderLibrary() {
+            return `
+                <div class="p-4">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">Biblioteca del experto</h2>
+                    <div class="space-y-3">
+                        ${speciesDB.map(s => `
+                            <div onclick="navigate('species-detail', '${s.id}')" class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex items-center p-3 cursor-pointer hover:shadow-md transition gap-4">
+                                <div class="text-4xl bg-gray-50 p-2 rounded-xl border border-gray-100">${s.icon}</div>
+                                <div class="flex-1">
+                                    <h3 class="font-bold text-gray-800 text-sm">${s.name}</h3>
+                                    <p class="text-xs italic text-gray-400 mb-1">${s.scientificName}</p>
+                                    <span class="text-[9px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100 font-medium">${s.difficulty}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- VISTA: DETALLE DE ESPECIE SIN FOTO WEB (DISEÑO LIMPIO) ---
+        function renderSpeciesDetail(id) {
+            const s = speciesDB.find(sp => sp.id === id);
+            
+            let marcoLegalEspanya = "";
+            if (s.id === 'pogona') {
+                marcoLegalEspanya = "Permitida provisionalmente bajo la Ley 7/2023. No está catalogada como especie exótica invasora, pero su tenencia definitiva dependerá de la publicación del listado positivo de reptiles.";
+            } else if (s.id === 'petauro') {
+                marcoLegalEspanya = "**Totalmente legal en Cataluña** como animal de compañía. Aunque a nivel estatal se está pendiente de la lista positiva de mamíferos exóticos, la normativa catalana y la falta de catalogación como invasor permiten su tenencia legítima si proviene de cría controlada.";
+            } else if (s.id === 'serpiente_maiz') {
+                marcoLegalEspanya = "Permitida en la península, pero **totalmente prohibida en las Islas Baleares** donde está catalogada como especie invasora muy nociva. Sanciones muy graves en caso de fuga o abandono.";
+            } else if (s.id === 'tortuga_rusa') {
+                marcoLegalEspanya = "Requiere de forma obligatoria documentación **CITES original (Apéndice II/B)** que demuestre su origen legal de cría en cautividad, además de chipado veterinario. Está totalmente penada la captura de ejemplares salvajes.";
+            } else if (s.id === 'pez_betta') {
+                marcoLegalEspanya = "Completamente permitido para particulares. Sin embargo, el nuevo marco legal español prohíbe taxativamente su exposición o venta en hacinamiento (en vasos o recipientes de menos de 10 litros) en tiendas comerciales.";
+            } else if (s.id === 'fura') {
+                marcoLegalEspanya = "Considerada **animal doméstico** de pleno derecho por la Ley 7/2023 en toda España (al mismo nivel que perros y gatos). Es 100% legal, pero es obligatorio por ley identificarla con microchip, tener cartilla/pasaporte veterinario y la vacunación de la rabia en vigor.";
+            } else if (s.id === 'camaleon') {
+                marcoLegalEspanya = "Requiere de manera estricta documentos de trazabilidad **CITES (generalmente Apéndice II)**. Es legal tenerlo en España y Cataluña si se acredita que nace en cautividad. Se debe vigilar el cumplimiento de las ratios de humedad del animal.";
+            } else if (s.id === 'gecko') {
+                marcoLegalEspanya = "Animal **totalmente permitido**. El Gecko Leopardo es un clásico de la herpetología y no tiene ninguna restricción en España ni en Cataluña, dado que no tiene ningún potencial invasor ni peligrosidad. Entrará de forma directa al Listado Positivo de Reptiles.";
+            } else {
+                marcoLegalEspanya = "Consulte el catálogo estatal de especies invasoras. Se requiere que el animal provenga de cría controlada con marcaje oficial.";
+            }
+
+            return `
+                <div class="bg-white min-h-full">
+                    <!-- Cabecera limpia con Icono -->
+                    <div class="bg-emerald-800 p-4 text-white flex items-center gap-4 shadow-md">
+                        <button onclick="navigate('library')" class="bg-emerald-900 hover:bg-emerald-950 text-white w-8 h-8 rounded-full font-bold text-sm flex items-center justify-center">←</button>
+                        <div class="text-3xl bg-emerald-700/50 p-1.5 rounded-xl border border-emerald-600/30">${s.icon}</div>
+                        <div>
+                            <h2 class="text-base font-bold leading-tight">${s.name}</h2>
+                            <p class="text-emerald-300 text-xs italic">${s.scientificName}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 space-y-4 text-xs text-gray-700">
+                        <!-- TARJETA: Marco Legal de España -->
+                        <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-amber-900 shadow-sm">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <span class="font-bold flex items-center gap-1 text-[11px]">⚖️ Marco Regulador Español</span>
+                                <span class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-950">${s.legalStatus}</span>
+                            </div>
+                            <p class="leading-relaxed text-gray-700">${marcoLegalEspanya}</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 bg-gray-50 p-3 rounded-xl text-center border border-gray-100">
+                            <div><span class="text-[10px] text-gray-400 block mb-0.5">Esperanza de vida</span><strong class="text-gray-800 text-sm">${s.lifeExpectancy}</strong></div>
+                            <div><span class="text-[10px] text-gray-400 block mb-0.5">Tamaño Adulto</span><strong class="text-gray-800 text-sm">${s.size}</strong></div>
+                        </div>
+
+                        <div class="border-l-4 border-emerald-600 pl-3 space-y-0.5">
+                            <h3 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider mb-1">Parámetros Ambientales</h3>
+                            <p>🌡️ Zona Caliente: <strong class="text-gray-900">${s.parameters.tempHot}</strong> | Fría: <strong class="text-gray-900">${s.parameters.tempCold}</strong></p>
+                            <p>💧 Humedad: <strong class="text-gray-900">${s.parameters.humidity}</strong> | ☀️ UVB: <strong class="text-gray-900">${s.parameters.uvb}</strong></p>
+                        </div>
+
+                        <div class="border-l-4 border-amber-500 pl-3 space-y-0.5">
+                            <h3 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider mb-1">Alimentación Científica</h3>
+                            <p>🥩 Juvenil: <span class="text-gray-600">${s.diet.juvenil}</span></p>
+                            <p>🥗 Adulto: <span class="text-gray-600">${s.diet.adulto}</span></p>
+                        </div>
+
+                        <div class="bg-gray-900 text-gray-100 p-3 rounded-xl leading-relaxed">
+                            <span class="text-red-400 font-bold block mb-1 text-[10px] uppercase tracking-wider">💡 MITO VS EVIDENCIA CIENTÍFICA:</span>
+                            ${s.myth}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+       // --- ESTADO DE LA APLICACIÓN (ACTUALIZADO CON FORO) ---
+        let state = {
+            currentTab: 'home',
+            selectedSpeciesId: null,
+            selectedPetId: null,
+            pets: JSON.parse(localStorage.getItem('exoPetsDB_v2')) || [],
+            // Inicializamos el foro con un anuncio de muestra interactivo
+            forumPosts: JSON.parse(localStorage.getItem('exoForumPosts_v1')) || [
+                { id: "demo-1", type: "Adopción", title: "Tortuga Rusa macho (4 años)", desc: "Cedida por falta de espacio en recinto exterior. Se entrega exclusivamente con su documento CITES original en regla y con chip.", contact: "@Herp_Manresa", date: "2026-06-22" }
+            ],
+            aiChat: [{ role: 'ai', text: '¡Hola! Soy el asistente científico de ExoCare. ¿En qué te puedo ayudar hoy respecto a los parámetros o nutrición de tu mascota?' }]
+        };
+
+        function saveState() {
+            localStorage.setItem('exoPetsDB_v2', JSON.stringify(state.pets));
+            localStorage.setItem('exoForumPosts_v1', JSON.stringify(state.forumPosts));
+        }
+
+        // --- ENRUTADOR DE PANTALLAS ---
+        function navigate(tab, extraId = null) {
+            state.currentTab = tab;
+            if (tab === 'species-detail') state.selectedSpeciesId = extraId;
+            if (tab === 'pet-detail') state.selectedPetId = extraId;
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.replace('text-emerald-600', 'text-gray-400'));
+            const activeBtn = document.getElementById(`btn-${tab}`);
+            if (activeBtn) activeBtn.classList.replace('text-gray-400', 'text-emerald-600');
+
+            render();
+        }
+
+        // --- SISTEMA DE RENDERIZADO NATIVO ---
+        function render() {
+            const container = document.getElementById('content');
+            
+            if (state.currentTab === 'species-detail') {
+                container.innerHTML = renderSpeciesDetail(state.selectedSpeciesId);
+                return;
+            }
+            if (state.currentTab === 'pet-detail') {
+                container.innerHTML = renderPetDetail(state.selectedPetId);
+                return;
+            }
+
+            switch (state.currentTab) {
+                case 'home': container.innerHTML = renderHome(); break;
+                case 'library': container.innerHTML = renderLibrary(); break;
+                case 'add': container.innerHTML = renderAddPet(); break;
+                case 'ai': container.innerHTML = renderAi(); break;
+                case 'foro': container.innerHTML = renderForum(); break; // Canviado de 'legal' a 'foro'
+            }
+        }
+
+        // --- VISTA: INICIO (ALERTAS I MASCOTAS) ---
+        function renderHome() {
+            let alertsHtml = `<div class="bg-emerald-50 text-emerald-700 p-3 rounded-lg text-sm border border-emerald-100 flex items-center gap-2">✅ Todo correcto. Parametros estables.</div>`;
+            let alerts = [];
+
+            state.pets.forEach(pet => {
+                if (pet.weights.length === 0) {
+                    alerts.push(`Falta registrar el peso inicial de <strong>${pet.name}</strong>.`);
+                } else {
+                    const lastLog = pet.weights[pet.weights.length - 1];
+                    const days = Math.floor((new Date() - new Date(lastLog.date)) / (1000 * 3600 * 24));
+                    if (days > 14) alerts.push(`Hace ${days} días que no pesas a <strong>${pet.name}</strong>.`);
+                }
+            });
+
+            if (alerts.length > 0) {
+                alertsHtml = alerts.map(a => `
+                    <div class="bg-orange-50 border border-orange-100 text-orange-800 p-3 rounded-lg text-sm flex gap-2 items-center mb-2">
+                        ⚠️ <span>${a}</span>
+                    </div>
+                `).join('');
+            }
+
+            let petsHtml = state.pets.length === 0 
+                ? `<div class="bg-white p-6 rounded-xl border border-dashed border-gray-300 text-center text-gray-500">No tienes animales registrados. Haga clic en el botón (+) para comenzar.</div>`
+                : `<div class="grid grid-cols-2 gap-3">
+                    ${state.pets.map(pet => {
+                        const sp = speciesDB.find(s => s.id === pet.speciesId);
+                        return `
+                            <div onclick="navigate('pet-detail', '${pet.id}')" class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex flex-col items-center cursor-pointer hover:scale-105 transition">
+                                <div class="w-16 h-16 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-xl mb-2">🐾</div>
+                                <span class="font-bold text-gray-800">${pet.name}</span>
+                                <span class="text-xs text-gray-400">${sp ? sp.name.split(' ')[0] : 'Exótico'}</span>
+                            </div>
+                        `;
+                    }).join('')}
+                   </div>`;
+
+            return `
+                <div class="p-4 space-y-6">
+                    <div>
+                        <h2 class="text-lg font-bold text-gray-800 mb-3">Tus ejemplares</h2>
+                        ${petsHtml}
+                    </div>
+                    <div>
+                        <h2 class="text-lg font-bold text-gray-800 mb-3">Alertas Biométricas</h2>
+                        ${alertsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- VISTA: BIBLIOTECA ---
+        function renderLibrary() {
+            return `
+                <div class="p-4">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">Biblioteca del experto</h2>
+                    <div class="space-y-3">
+                        ${speciesDB.map(s => `
+                            <div onclick="navigate('species-detail', '${s.id}')" class="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden flex cursor-pointer hover:shadow-md transition">
+                                <img src="${s.image}" class="w-24 h-24 object-cover" />
+                                <div class="p-3 flex-1">
+                                    <h3 class="font-bold text-gray-800">${s.name}</h3>
+                                    <p class="text-xs italic text-gray-400 mb-2">${s.scientificName}</p>
+                                    <span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-100">${s.difficulty}</span>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- VISTA: DETALLE DE ESPECIE (CORREGIDA Y COMPLETA) ---
+        function renderSpeciesDetail(id) {
+            const s = speciesDB.find(sp => sp.id === id);
+            if (!s) return `<div class="p-4 text-red-500">Especie no encontrada.</div>`;
+            
+            // Redactado dinámico revisado según el marco regulador de España (2026)
+            let marcoLegalEspanya = "";
+            if (s.id === 'pogona') {
+                marcoLegalEspanya = "Permitida provisionalmente bajo la Ley 7/2023. No está catalogada como especie exótica invasora, pero su tenencia definitiva dependerá de la publicación del listado positivo de reptiles.";
+            } else if (s.id === 'gecko_crestado' || s.id === 'gecko_gargola') {
+                marcoLegalEspanya = "Permitido provisionalmente bajo la Ley 7/2023. No está catalogado como especie exótica invasora y su tenencia definitiva dependerá de la publicación del listado positivo de reptiles, el cual acepta estos geckos y agámidos clásicos de cría en cautividad.";
+            } else if (s.id === 'petauro') {
+                marcoLegalEspanya = "Legal en la mayor parte de España. Aunque a nivel estatal se está pendiente de la lista positiva de mamíferos exóticos, la normativa peninsular y la falta de catalogación como invasor permiten su tenencia legítima si proviene de cría controlada.";
+            } else if (s.id === 'serpiente_maiz') {
+                marcoLegalEspanya = "Permitida en la península, pero **totalmente prohibida en las Islas Baleares** donde está catalogada como especie invasora muy nociva. Sanciones muy graves en caso de fuga o abandono.";
+            } else if (s.id === 'tortuga_rusa' || s.id === 'piton_bola' || s.id === 'ajolote') {
+                marcoLegalEspanya = "Requiere de forma obligatoria documentación **CITES original (Apéndice II / Anexo B)** que demuestre su origen legal de cría en cautividad (segunda generación) y factura de compra. Está totalmente penada la captura o comercio de ejemplares salvajes.";
+            } else if (s.id === 'pez_betta') {
+                marcoLegalEspanya = "Completamente permitido para particulares. Sin embargo, el nuevo marco legal español prohíbe taxativamente su exposición o venta en hacinamiento (en vasos o recipientes de menos de 10 litros) en tiendas comerciales.";
+            } else if (s.id === 'huron') {
+                marcoLegalEspanya = "Considerada **animal doméstico** de pleno derecho por la Ley 7/2023 en toda España (al mismo nivel que perros y gatos). Es 100% legal, pero es obligatorio por ley identificarla con microchip, tener cartilla/pasaporte veterinario y la vacunación de la rabia en vigor.";
+            } else if (s.id === 'camaleon') {
+                marcoLegalEspanya = "Requiere de manera estricta documentos de trazabilidad **CITES (generalmente Apéndice II)**. Es legal tenerlo en España si se acredita que nace en cautividad. Hay que vigilar el cumplimiento de los ratios de humedad del animal.";
+            } else if (s.id === 'gecko') {
+                marcoLegalEspanya = "Animal **totalmente permitido**. El Gecko Leopardo es un clásico de la herpetología y no tiene ninguna restricción en España, ya que no posee potencial invasivo ni peligrosidad. Entrará de forma directa al Listado Positivo de Reptiles.";
+            } else if (s.id === 'jerbo') {
+                marcoLegalEspanya = "Perfectamente **permitido** en toda España. A diferencia de otros roedores exóticos que han tenido restricciones por riesgo de fuga, los jerbos de Mongolia mantienen su tenencia libre por no ser considerados vectores invasivos.";
+            } else {
+                marcoLegalEspanya = "Consulte el catálogo estatal de especies invasoras. Se requiere que el animal provenga de cría controlada con marcaje oficial.";
+            }
+
+            // Retorno del HTML limpio para la interfaz
+            return `
+                <div class="bg-white min-h-full">
+                    <!-- Cabecera limpia con Icono -->
+                    <div class="bg-emerald-800 p-4 text-white flex items-center gap-4 shadow-md">
+                        <button onclick="navigate('library')" class="bg-emerald-900 hover:bg-emerald-950 text-white w-8 h-8 rounded-full font-bold text-sm flex items-center justify-center">←</button>
+                        <div class="text-3xl bg-emerald-700/50 p-1.5 rounded-xl border border-emerald-600/30">${s.icon}</div>
+                        <div>
+                            <h2 class="text-base font-bold leading-tight">${s.name}</h2>
+                            <p class="text-emerald-300 text-xs italic">${s.scientificName}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 space-y-4 text-xs text-gray-700">
+                        <!-- TARJETA: Marco Legal de España -->
+                        <div class="bg-amber-50 border border-amber-200 p-3 rounded-xl text-amber-900 shadow-sm">
+                            <div class="flex justify-between items-center mb-1.5">
+                                <span class="font-bold flex items-center gap-1 text-[11px]">⚖️ Marco Regulador Español</span>
+                                <span class="text-[8px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-950">${s.legalStatus}</span>
+                            </div>
+                            <p class="leading-relaxed text-gray-700">${marcoLegalEspanya}</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2 bg-gray-50 p-3 rounded-xl text-center border border-gray-100">
+                            <div><span class="text-[10px] text-gray-400 block mb-0.5">Esperanza de vida</span><strong class="text-gray-800 text-sm">${s.lifeExpectancy}</strong></div>
+                            <div><span class="text-[10px] text-gray-400 block mb-0.5">Tamaño Adulto</span><strong class="text-gray-800 text-sm">${s.size}</strong></div>
+                        </div>
+
+                        <div class="border-l-4 border-emerald-600 pl-3 space-y-0.5">
+                            <h3 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider mb-1">Parámetros Ambientales</h3>
+                            <p>🌡️ Zona Caliente: <strong class="text-gray-900">${s.parameters.tempHot}</strong> | Fría: <strong class="text-gray-900">${s.parameters.tempCold}</strong></p>
+                            <p>💧 Humedad: <strong class="text-gray-900">${s.parameters.humidity}</strong> | ☀️ UVB: <strong class="text-gray-900">${s.parameters.uvb}</strong></p>
+                        </div>
+
+                        <div class="border-l-4 border-amber-500 pl-3 space-y-0.5">
+                            <h3 class="font-bold text-gray-800 text-[11px] uppercase tracking-wider mb-1">Alimentación Científica</h3>
+                            <p>🥩 Juvenil: <span class="text-gray-600">${s.diet.juvenil}</span></p>
+                            <p>🥗 Adulto: <span class="text-gray-600">${s.diet.adulto}</span></p>
+                        </div>
+
+                        <div class="bg-gray-900 text-gray-100 p-3 rounded-xl leading-relaxed">
+                            <span class="text-red-400 font-bold block mb-1 text-[10px] uppercase tracking-wider">💡 MITO VS EVIDENCIA CIENTÍFICA:</span>
+                            ${s.myth}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- VISTA: AÑADIR ANIMAL ---
+        function renderAddPet() {
+            setTimeout(() => {
+                document.getElementById('add-form').addEventListener('submit', (e) => {
+                    e.preventDefault();
+                    const name = document.getElementById('p-name').value;
+                    const speciesId = document.getElementById('p-species').value;
+                    const sex = document.getElementById('p-sex').value;
+                    
+                    state.pets.push({ id: Date.now().toString(), name, speciesId, sex, weights: [] });
+                    saveState();
+                    navigate('home');
+                });
+            }, 50);
+
+            return `
+                <div class="p-4">
+                    <h2 class="text-xl font-bold text-gray-800 mb-4">Nuevo registro clínico</h2>
+                    <form id="add-form" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Nombre del animal</label>
+                            <input required id="p-name" type="text" class="w-full p-3 border rounded-xl focus:outline-emerald-600" placeholder="Ex: Rhaegal"/>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Especie filogenética</label>
+                            <select id="p-species" class="w-full p-3 border rounded-xl">
+                                ${speciesDB.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Sexo</label>
+                            <select id="p-sex" class="w-full p-3 border rounded-xl">
+                                <option>Indeterminado</option><option>Macho</option><option>Hembra</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full bg-emerald-700 text-white p-3 rounded-xl font-bold shadow-md">Crear Ficha de Ejemplar</button>
+                    </form>
+                </div>
+            `;
+        }
+
+// --- VISTA: DETALLE DEL ANIMAL (CON GRÁFICA E HISTORIAL FOTOGRÁFICO POR MESES) ---
+        function renderPetDetail(id) {
+            const pet = state.pets.find(p => p.id === id);
+            
+            if (!pet) return ''; 
+            const sp = speciesDB.find(s => s.id === pet.speciesId);
+
+            // Asseguramos que exista el array de fotos para los animales antiguos
+            if (!pet.photos) pet.photos = [];
+
+            // 1. Lógica para grabar el peso
+            window.submitWeight = (e) => {
+                const wInput = document.getElementById('new-w');
+                if(!wInput.value) return;
+                pet.weights.push({ date: new Date().toISOString().split('T')[0], weight: parseFloat(wInput.value) });
+                saveState();
+                navigate('pet-detail', id);
+            };
+
+            // 2. Lógica para subir la fotografía y convertirla en texto (Base64)
+            window.submitPhoto = () => {
+                const fileInput = document.getElementById('photo-file');
+                const dateInput = document.getElementById('photo-date');
+                
+                if (!fileInput.files || !fileInput.files[0] || !dateInput.value) {
+                    alert("Por favor, selecciona una imagen e indica la fecha del control.");
+                    return;
+                }
+
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                
+                reader.onloadend = () => {
+                    pet.photos.push({
+                        id: Date.now().toString(),
+                        date: dateInput.value,
+                        src: reader.result // La imagen se almacena codificada en texto
+                    });
+                    saveState();
+                    navigate('pet-detail', id);
+                };
+                reader.readAsDataURL(file);
+            };
+
+            // 3. Lógica para eliminar una foto individual
+            window.deletePhoto = (photoId) => {
+                if(confirm("¿Quieres eliminar esta fotografía del registro clínico?")) {
+                    pet.photos = pet.photos.filter(p => p.id !== photoId);
+                    saveState();
+                    navigate('pet-detail', id);
+                }
+            };
+
+            // 4. Lógica para eliminar el animal completo
+            window.deletePet = (petId) => {
+                if (confirm(`⚠️ ¿Estás seguro que quieres eliminar la ficha de "${pet.name}"? Se perderán todos los registros de peso y fotos para siempre.`)) {
+                    state.pets = state.pets.filter(p => p.id !== petId);
+                    saveState();
+                    navigate('home');
+                }
+            };
+
+            // --- GENERACIÓN DE LA GRÁFICA SVG ---
+            let chartSvg = `<p class="text-center text-xs text-gray-400 py-6 italic">Añade minimo 2 registros de peso para generar vectores clínicos.</p>`;
+            if (pet.weights.length >= 2) {
+                const weights = pet.weights;
+                const minW = Math.min(...weights.map(w => w.weight));
+                const maxW = Math.max(...weights.map(w => w.weight));
+                const range = (maxW - minW) || 1;
+                const width = 400; const height = 120; const padding = 20;
+                const stepX = (width - padding * 2) / (weights.length - 1);
+                let points = ""; let dots = "";
+                weights.forEach((w, idx) => {
+                    const x = padding + idx * stepX;
+                    const y = height - padding - ((w.weight - minW) / range) * (height - padding * 2);
+                    points += `${x},${y} `;
+                    dots += `<circle cx="${x}" cy="${y}" r="4" fill="#047857"/><text x="${x-10}" y="${y-8}" font-size="8" font-weight="bold" fill="#1f2937">${w.weight}g</text>`;
+                });
+                chartSvg = `<div class="bg-emerald-50/50 p-2 rounded-xl border border-emerald-100"><svg viewBox="0 0 ${width} ${height}" class="w-full h-auto"><polyline fill="none" stroke="#047857" stroke-width="3" points="${points}"/>${dots}</svg></div>`;
+            }
+
+            // --- AGRUPACIÓN CRONOLÓGICA DE FOTOS POR MESES ---
+            const groupedPhotos = {};
+            // Ordenamos de más antiguas a más nuevas
+            const sortedPhotos = pet.photos.slice().sort((a,b) => new Date(a.date) - new Date(b.date));
+            
+            sortedPhotos.forEach(p => {
+                const d = new Date(p.date);
+                // Convierte la fecha en etiqueta tipo: "Junio de 2026"
+                let label = d.toLocaleString('ca', { month: 'long', year: 'numeric' });
+                label = label.charAt(0).toUpperCase() + label.slice(1); 
+                if (!groupedPhotos[label]) groupedPhotos[label] = [];
+                groupedPhotos[label].push(p);
+            });
+
+            let photosHtml = `<p class="text-center text-xs text-gray-400 py-4 italic">No se ha registrado ninguna evolución fotográfica.</p>`;
+            if (pet.photos.length > 0) {
+                photosHtml = Object.keys(groupedPhotos).map(monthLabel => `
+                    <div class="space-y-2">
+                        <span class="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 inline-block">${monthLabel}</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            ${groupedPhotos[monthLabel].map(photo => {
+                                const dia = photo.date.split('-')[2];
+                                return `
+                                    <div class="relative aspect-square rounded-xl overflow-hidden border border-gray-200 bg-gray-50 shadow-sm group">
+                                        <img src="${photo.src}" class="w-full h-full object-cover" />
+                                        <button onclick="deletePhoto('${photo.id}')" class="absolute top-1 right-1 bg-red-600/80 text-white text-[10px] w-5 h-5 rounded-full flex items-center justify-center font-bold shadow hover:bg-red-700 transition">×</button>
+                                        <span class="absolute bottom-0 w-full bg-black/40 backdrop-blur-[1px] text-[9px] text-white text-center py-0.5 font-medium">Dia ${dia}</span>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            return `
+                <div class="bg-white min-h-full">
+                    <div class="bg-emerald-800 text-white p-4 flex items-center gap-3">
+                        <button onclick="navigate('home')" class="font-bold text-lg">←</button>
+                        <div class="w-10 h-10 rounded-full bg-emerald-900 flex items-center justify-center font-bold text-lg">🦖</div>
+                        <div>
+                            <h2 class="font-bold">${pet.name}</h2>
+                            <p class="text-xs text-emerald-300">${sp ? sp.name : 'Desconocido'}</p>
+                        </div>
+                    </div>
+
+                    <div class="p-4 space-y-5">
+                        <div class="bg-gray-50 p-3 rounded-xl border text-xs text-gray-600">
+                            <p>🧬 Sexo: <strong>${pet.sex}</strong></p>
+                            <p>📊 Historial biométrico: <strong>${pet.weights.length} puntos de control</strong></p>
+                        </div>
+                        
+                        <div>
+                            <h3 class="text-xs font-bold text-gray-400 uppercase mb-2">Evolución de Masa Corporal</h3>
+                            ${chartSvg}
+                        </div>
+
+                        <div class="flex gap-2">
+                            <input id="new-w" type="number" step="0.1" placeholder="Nuevo peso (gramos)" class="flex-1 p-2 border rounded-xl text-sm focus:outline-emerald-600"/>
+                            <button onclick="submitWeight()" class="bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold">Guardar</button>
+                        </div>
+
+                        <div class="border-t pt-4">
+                            <h3 class="text-xs font-bold text-gray-400 uppercase mb-2">Historial Visual por Meses</h3>
+
+                            <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 space-y-2 mb-4">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <input id="photo-date" type="date" value="${new Date().toISOString().split('T')[0]}" class="p-1.5 border rounded-lg text-xs focus:outline-emerald-600 bg-white" />
+                                    <input id="photo-file" type="file" accept="image/*" class="text-xs text-gray-500 file:mr-2 file:py-1 file:px-2 file:rounded-md file:border-0 file:text-xs file:font-semibold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100" />
+                                </div>
+                                <button onclick="submitPhoto()" class="w-full bg-emerald-700 text-white p-2 rounded-lg text-xs font-bold shadow-sm hover:bg-emerald-800 transition">Subir Foto al Registro</button>
+                            </div>
+
+                            <div class="space-y-4 max-h-64 overflow-y-auto pr-1 hide-scrollbar">
+                                ${photosHtml}
+                            </div>
+                        </div>
+
+                        <div class="space-y-2 max-h-28 overflow-y-auto pr-1 hide-scrollbar">
+                            ${pet.weights.slice().reverse().map(w => `
+                                <div class="flex justify-between text-xs p-2 bg-gray-50 rounded-lg border border-gray-100">
+                                    <span class="font-mono text-gray-400">${w.date}</span>
+                                    <span class="font-bold text-gray-700">${w.weight} g</span>
+                                </div>
+                            `).join('')}
+                        </div>
+
+                        <div class="pt-2">
+                            <button onclick="deletePet('${pet.id}')" class="w-full bg-red-50 text-red-600 p-3 rounded-xl text-xs font-bold hover:bg-red-100 transition flex items-center justify-center gap-2">
+                                🗑️ Eliminar este ejemplar
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+// --- VISTA: ASISTENTE IA (MEJORADO Y DINÁMICO) ---
+        function renderAi() {
+            window.sendAiMessage = () => {
+                const input = document.getElementById('ai-input');
+                const query = input.value.trim().toLowerCase();
+                if(!query) return;
+                
+                // 1. Guardar el mensaje del usuario
+                state.aiChat.push({ role: 'user', text: input.value });
+                input.value = '';
+                render();
+                
+                // Auto-scroll al final del chat
+                setTimeout(() => {
+                    const box = document.getElementById('chat-box');
+                    if(box) box.scrollTop = box.scrollHeight;
+                }, 50);
+                
+                // 2. Simular procesamiento científico de la IA
+                setTimeout(() => {
+                    let reply = "🤖 *ExoIA*: No he podido encontrar datos exactos sobre esta consulta en la base bibliográfica. Recuerda que puedes preguntarme sobre parámetros (temperatura, humedad, UVB), dieta, mitos o estado legal de especies como **Dragón Barbudo**, **Petauro**, **Serpiente**, **Tortuga** o **Betta**...";
+                    
+                    // Intentar detectar de qué especie habla el usuario
+                    let foundSpecies = speciesDB.find(s => 
+                        query.includes(s.id) || 
+                        query.includes(s.name.toLowerCase().split(' ')[0]) ||
+                        query.includes(s.scientificName.toLowerCase())
+                    );
+                    
+                    if (foundSpecies) {
+                        if (query.includes('temperatura') || query.includes('calor') || query.includes('frio') || query.includes('ambiente') || query.includes('uvb') || query.includes('humedad') || query.includes('fotoperiodo')) {
+                            reply = `🌡️ **Análisis Biotópico para ${foundSpecies.name}**:\n\n• **Zona Caliente:** ${foundSpecies.parameters.tempHot}\n• **Zona Fría:** ${foundSpecies.parameters.tempCold}\n• **Humedad óptima:** ${foundSpecies.parameters.humidity}\n• **Radiación UVB:** ${foundSpecies.parameters.uvb}\n• **Fotoperíodo:** ${foundSpecies.parameters.photoperiod}\n\n*Consejo clínico: Mesura siempre con termómetros digitales de sonda, los de ventosa analógicos fallan a menudo.*`;
+                        } 
+                        else if (query.includes('diet') || query.includes('comida') || query.includes('alimento') || query.includes('suplemento') || query.includes('calcio') || query.includes('vitamina')) {
+                            reply = `🥗 **Protocolo Nutricional para ${foundSpecies.name}**:\n\n• **Fase Juvenil:** ${foundSpecies.diet.juvenil}\n• **Fase Adulta:** ${foundSpecies.diet.adulto}\n• **Suplementación:** ${foundSpecies.diet.supplements}\n\n*Atención: Una falta de calcio o de radiación UVB provocará Enfermedad Metabólica Ósea (MBD).*`;
+                        } 
+                        else if (query.includes('mito') || query.includes('falso') || query.includes('creencia') || query.includes('error')) {
+                            reply = `💡 **Evidéncia Científica vs Mito (para ${foundSpecies.name})**:\n\n${foundSpecies.myth}`;
+                        } 
+                        else if (query.includes('legal') || query.includes('ley') || query.includes('permiso') || query.includes('cites')) {
+                            reply = `⚖️ **Marco Regulador (${foundSpecies.name})**:\n\n• **Estado actual:** ${foundSpecies.legalStatus}\n• **Classificación:** Família *${foundSpecies.family}*.\n\n*Nota: Revisa siempre las competencias de tu Comunidad Autónoma respecto al listado positivo de animales de compañía.*`;
+                        } 
+                        else {
+                            reply = `🦎 He detectado que tienes una duda sobre el **${foundSpecies.name}** (${foundSpecies.scientificName}).\n\nPuedes preguntarme directamente sobre sus **parámetros** ambientales, su protocolo de **alimentación**, los **mitos** de la especie o su estatus **legal**.`;
+                        }
+                    } else {
+                        // Respostes genèriques de cortesia
+                        if (query.includes('hola') || query.includes('buenos dias') || query.includes('buenas tardes') || query.includes('buenas noches')|| query.includes('buenas')) {
+                            reply = "👋 Hola! Soy el asistente veterinario de ExoCare. Como puedo ayudarte hoy con tus animales exóticos? Preguntame por los parámetros o curas de cualquier especie de la lista.";
+                        } else if (query.includes('gracias') || query.includes('muchas gracias') || query.includes('gracias por tu ayuda')) {
+                            reply = "De nada! Un placer ayudarte a mantener el bienestar y la rigorosidad científica de tus ejemplares. Salud y herpetología! 🧬";
+                        } else if (query.includes('adios') || query.includes('hasta luego') || query.includes('nos vemos')) {
+                            reply = "¡Hasta luego! Que tengas un buen día. Salud y herpetología! 🧬";
+                        }
+                    }
+                    
+                    state.aiChat.push({ role: 'ai', text: reply });
+                    render();
+                    
+                    // Auto-scroll al final cuando responde la IA
+                    setTimeout(() => {
+                        const box = document.getElementById('chat-box');
+                        if(box) box.scrollTop = box.scrollHeight;
+                    }, 50);
+                }, 700);
+            };
+
+            return `
+                <div class="flex flex-col h-full bg-white">
+                    <div class="bg-indigo-900 p-3 text-white font-bold text-sm flex justify-between items-center shadow-inner">
+                        <span>🤖 Asistente ExoIA</span>
+                        <span class="text-[9px] bg-indigo-700 px-2 py-0.5 rounded text-indigo-200 uppercase tracking-wider">Experto Contextual</span>
+                    </div>
+                    <div id="chat-box" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs hide-scrollbar" style="height: calc(100vh - 220px); scroll-behavior: smooth;">
+                        ${state.aiChat.map(m => `
+                            <div class="flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}">
+                                <div class="p-3 rounded-2xl max-w-[85%] shadow-sm" 
+                                     style="white-space: pre-line; ${m.role === 'user' ? 'background-color: #059669; color: white; border-radius: 16px 16px 0px 16px;' : 'background-color: #f3f4f6; color: #1f2937; border-radius: 16px 16px 16px 0px;'}">
+                                    ${m.text}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="p-2 border-t flex gap-2 bg-gray-50">
+                        <input id="ai-input" type="text" placeholder="Ex: ¿qué temperatura necesita la pogona?..." class="flex-1 p-3 border rounded-full text-xs focus:outline-indigo-600 shadow-sm" onkeydown="if(event.key === 'Enter') sendAiMessage()"/>
+                        <button onclick="sendAiMessage()" class="bg-indigo-900 text-white px-4 rounded-full text-xs font-bold hover:bg-indigo-950 transition">Enviar</button>
+                    </div>
+                </div>
+            `;
+        }        
+
+        // --- VISTA: FORO DE TRANSACCIONES RESPONSABLES (NUEVO) ---
+        function renderForum() {
+            // Lógica para publicar un nuevo anuncio
+            window.submitPost = () => {
+                const type = document.getElementById('f-type').value;
+                const title = document.getElementById('f-title').value;
+                const desc = document.getElementById('f-desc').value;
+                const contact = document.getElementById('f-contact').value;
+                
+                if(!title.trim() || !desc.trim() || !contact.trim()) {
+                    alert("Por favor, completa todos los campos del formulario.");
+                    return;
+                }
+                
+                // Añadimos el anuncio al principio del array
+                state.forumPosts.unshift({
+                    id: Date.now().toString(),
+                    type, title, desc, contact,
+                    date: new Date().toISOString().split('T')[0]
+                });
+                
+                saveState();
+                navigate('foro');
+            };
+
+            // Lógica para eliminar un anuncio
+            window.deletePost = (postId) => {
+                if(confirm("¿Quieres retirar este anuncio del foro comunitario?")) {
+                    state.forumPosts = state.forumPosts.filter(p => p.id !== postId);
+                    saveState();
+                    navigate('foro');
+                }
+            };
+
+            return `
+                <div class="p-4 flex flex-col h-full bg-gray-50">
+                    <h2 class="text-xl font-bold text-gray-800">🏛️ Foro Comunitario ExoCare</h2>
+                    <p class="text-[11px] text-gray-400 mb-4 leading-tight">Espacio de intercambio responsable. Prohibida la publicación de especies invasoras o sin documentación legal traceable.</p>
+
+                    <!-- Formulario de Publicación -->
+                    <div class="bg-white p-3 rounded-xl border border-gray-200 shadow-sm space-y-2 text-xs mb-4">
+                        <span class="font-bold text-emerald-800 block">📢 Publicar una ficha o anuncio</span>
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="f-type" class="p-2 border rounded-lg bg-gray-50 focus:outline-emerald-600 font-medium">
+                                <option>Venta</option>
+                                <option>Cesión</option>
+                                <option>Adopción</option>
+                            </select>
+                            <input id="f-title" type="text" placeholder="Ex: Pogona Baby Dunner" class="p-2 border rounded-lg focus:outline-emerald-600 bg-gray-50" />
+                        </div>
+                        <textarea id="f-desc" placeholder="Detalles: edad, fases, alimentación, y estado del CITES o origen del registro..." class="w-full p-2 border rounded-lg focus:outline-emerald-600 bg-gray-50 h-14 resize-none"></textarea>
+                        <div class="flex gap-2">
+                            <input id="f-contact" type="text" placeholder="Contacto (Teléfono o Correo electrónico o @Telegram...)" class="flex-1 p-2 border rounded-lg focus:outline-emerald-600 bg-gray-50" />
+                            <button onclick="submitPost()" class="bg-emerald-700 text-white px-4 rounded-lg font-bold hover:bg-emerald-800 transition active:scale-95">Publicar</button>
+                        </div>
+                    </div>
+
+                    <!-- Lista de Transacciones -->
+                    <div class="space-y-3 overflow-y-auto pr-1 hide-scrollbar" style="height: calc(100vh - 350px);">
+                        ${state.forumPosts.map(p => {
+                            // Asignación dinámica de colores según el tipo de anuncio
+                            let badgeStyle = "bg-amber-100 text-amber-800 border-amber-200";
+                            if (p.type === 'Cesión') badgeStyle = "bg-blue-100 text-blue-800 border-blue-200";
+                            if (p.type === 'Adopción') badgeStyle = "bg-purple-100 text-purple-800 border-purple-200";
+                            
+                            return `
+                                <div class="bg-white p-3 rounded-xl border border-gray-100 shadow-sm relative hover:border-gray-300 transition">
+                                    <!-- Botón de eliminar anuncio -->
+                                    <button onclick="deletePost('${p.id}')" class="absolute top-2.5 right-2.5 text-gray-300 hover:text-red-600 text-xs font-bold transition">✕</button>
+                                    
+                                    <div class="flex items-center gap-2 mb-2">
+                                        <span class="text-[9px] uppercase font-bold px-2 py-0.5 rounded border ${badgeStyle}">${p.type}</span>
+                                        <span class="text-[10px] text-gray-400 font-mono">${p.date}</span>
+                                    </div>
+                                    <h4 class="font-bold text-sm text-gray-800">${p.title}</h4>
+                                    <p class="text-xs text-gray-600 my-1.5 bg-gray-50 p-2 rounded-lg italic leading-relaxed" style="white-space: pre-line;">${p.desc}</p>
+                                    <div class="text-[11px] text-gray-500 font-medium mt-1 flex items-center gap-1">
+                                        📲 Contacto de enlace: 
+                                        <span class="bg-emerald-50 text-emerald-800 px-2 py-0.5 rounded font-mono font-bold">${p.contact}</span>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            `;
+        }
+        // --- VISTA: FORO DE LA COMUNIDAD (CON BOTÓN ELIMINAR) ---
+        function renderForum() {
+            const postsHtml = state.forumPosts.length === 0
+                ? `<div class="bg-white p-6 rounded-xl border border-dashed border-gray-300 text-center text-gray-500">No hay publicaciones aún. ¡Sé el primero!</div>`
+                : [...state.forumPosts].reverse().map(post => {
+                    const isDuda = post.type === 'Duda';
+                    const badgeColor = isDuda ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800';
+                    const icon = isDuda ? '❓' : '🏡';
+                    
+                    return `
+                        <div class="bg-white p-4 rounded-xl shadow-sm border border-gray-100 space-y-2 relative">
+                            <div class="flex justify-between items-center">
+                                <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded ${badgeColor}">${icon} ${post.type}</span>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-[10px] text-gray-400">${post.date}</span>
+                                    <button onclick="deleteForumPost('${post.id}')" class="text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded transition text-xs" title="Eliminar publicación">🗑️</button>
+                                </div>
+                            </div>
+                            <h3 class="font-bold text-gray-800 text-sm">${post.title}</h3>
+                            <p class="text-xs text-gray-600 leading-relaxed">${post.desc}</p>
+                            <div class="pt-2 flex justify-between items-center border-t border-gray-100 text-[11px]">
+                                <span class="text-gray-400">Contacto:</span>
+                                <span class="font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100">${post.contact}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+            return `
+                <div class="p-4 space-y-6">
+                    <div>
+                        <h2 class="text-xl font-bold text-gray-800 mb-1">Comunidad ExoCare</h2>
+                        <p class="text-xs text-gray-400 mb-4">Plantea tus dudas o gestiona adopciones/cesiones responsables de forma legal.</p>
+                        
+                        <div class="bg-white p-4 rounded-xl border border-gray-100 shadow-sm space-y-3 mb-6">
+                            <h3 class="font-bold text-gray-700 text-xs uppercase tracking-wider flex items-center gap-1">📝 Crear Publicación</h3>
+                            
+                            <div>
+                                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Categoría</label>
+                                <select id="forum-type" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-emerald-600 font-medium text-gray-700">
+                                    <option value="Duda">❓ Plantear una Duda / Consulta</option>
+                                    <option value="Adopción">🏡 Adopción Responsable</option>
+                                    <option value="Cesión">🔄 Cesión Responsable</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Título</label>
+                                <input type="text" id="forum-title" placeholder="Ej: Cesión gecko crestado / Mi gecko crestado no quiere comer papilla" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-emerald-600">
+                            </div>
+
+                            <div>
+                                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Detalles de la consulta o ejemplar</label>
+                                <textarea id="forum-desc" rows="3" placeholder="Describe las dudas o parámetros de alimentación, temperatura, humedad..." class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-emerald-600"></textarea>
+                            </div>
+
+                            <div>
+                                <label class="block text-[9px] font-bold text-gray-400 uppercase mb-1">Tu contacto (Teléfono, Telegram, Insta o Email)</label>
+                                <input type="text" id="forum-contact" placeholder="Ej: @TuUsuario" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2 text-xs focus:outline-emerald-600">
+                            </div>
+
+                            <button onclick="addForumPost()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold p-2.5 rounded-lg text-xs shadow transition transform active:scale-95">
+                                Publicar en el Tablón
+                            </button>
+                        </div>
+
+                        <h3 class="font-bold text-gray-800 text-sm mb-3">Publicaciones de la comunidad</h3>
+                        <div class="space-y-3">
+                            ${postsHtml}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // --- ACCIÓN: PROCESAR NUEVO POST EN EL FORO ---
+        function addForumPost() {
+            const type = document.getElementById('forum-type').value;
+            const title = document.getElementById('forum-title').value.trim();
+            const desc = document.getElementById('forum-desc').value.trim();
+            const contact = document.getElementById('forum-contact').value.trim();
+
+            if (!title || !desc || !contact) {
+                alert("Por favor, rellena todos los campos antes de publicar.");
+                return;
+            }
+
+            const newPost = {
+                id: "post-" + Date.now(),
+                type: type,
+                title: title,
+                desc: desc,
+                contact: contact,
+                date: new Date().toISOString().split('T')[0]
+            };
+
+            state.forumPosts.push(newPost);
+            saveState(); // Se guarda automáticamente en LocalStorage
+            render();    // Refresca la pantalla al instante
+        }
+        // --- ACCIÓN: ELIMINAR UNA PUBLICACIÓN DEL FORO ---
+        function deleteForumPost(id) {
+            if (confirm("¿Seguro que quieres eliminar esta publicación permanentemente?")) {
+                // Filtramos el array para dejar fuera el ID seleccionado
+                state.forumPosts = state.forumPosts.filter(post => post.id !== id);
+                
+                saveState(); // Sincroniza con el LocalStorage para que no vuelva a salir al recargar
+                render();    // Refresca la vista al instante
+            }
+        }
+
+        // Inicializar app
+        render();
+    </script>
+</body>
+</html>
